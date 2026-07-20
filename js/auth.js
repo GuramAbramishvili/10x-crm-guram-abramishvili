@@ -60,8 +60,57 @@ function initSignupForm() {
   });
 }
 
+function initLoginForm() {
+  const form = document.getElementById('login-form');
+  if (!form) return;
+
+  ['email', 'password'].forEach(attachLiveClear);
+
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    clearErrors(form);
+    showFormError('');
+
+    const email = document.getElementById('email').value.trim().toLowerCase();
+    const password = document.getElementById('password').value;
+
+    let hasError = false;
+    if (!email) {
+      showFieldError('email', 'Email is required');
+      hasError = true;
+    }
+    if (!password) {
+      showFieldError('password', 'Password is required');
+      hasError = true;
+    }
+    if (hasError) return;
+
+    const users = getUsers();
+    const user = users.find(u => u.email === email && u.password === password);
+
+    if (!user) {
+      showFormError('Invalid email or password');
+      return;
+    }
+
+    const session = {
+      userId: user.id,
+      email: user.email,
+      loginAt: new Date().toISOString()
+    };
+    saveSession(session);
+    window.location.href = 'dashboard.html';
+  });
+}
+
+function showFormError(message) {
+  const el = document.getElementById('form-error');
+  if (el) el.textContent = message;
+}
+
 document.addEventListener('DOMContentLoaded', function () {
   applyTheme();
   redirectIfLoggedIn();
   initSignupForm();
+  initLoginForm();
 });
