@@ -1,11 +1,13 @@
-// clients.js — P4 Clients: loading, render with status badges.
+// clients.js — P4 Clients: loading, render, add (POST).
 
 let allClients = [];
+let editingClientId = null;
 
 document.addEventListener('DOMContentLoaded', async function () {
   requireAuth();
   applyTheme();
   renderNav('clients');
+  bindAddClientModal();
   await initClients();
 });
 
@@ -81,4 +83,84 @@ function bindCardEvents(container) {
 
 function initialsOf(name) {
   return name.split(' ').map(p => p[0]).join('').toUpperCase().slice(0, 2);
+}
+
+function openClientModal(client) {
+  const modal = document.getElementById('add-client-modal');
+  const form = document.getElementById('add-client-form');
+  const title = document.getElementById('add-client-title');
+  const submitBtn = document.getElementById('add-client-submit');
+  clearErrors(form);
+  editingClientId = null;
+  title.textContent = 'Add Client';
+  submitBtn.textContent = 'Add Client';
+  form.reset();
+  modal.classList.add('open');
+}
+
+function bindAddClientModal() {
+  const openBtn = document.getElementById('add-client-btn');
+  const modal = document.getElementById('add-client-modal');
+  const closeBtn = document.getElementById('add-client-close');
+  const form = document.getElementById('add-client-form');
+
+  ['new-name', 'new-email', 'new-phone', 'new-dealvalue'].forEach(attachLiveClear);
+  openBtn.addEventListener('click', () => openClientModal(null));
+  closeBtn.addEventListener('click', () => { modal.classList.remove('open'); form.reset(); });
+  modal.addEventListener('click', e => { if (e.target === modal) modal.classList.remove('open'); });
+
+  form.addEventListener('submit', async function (e) {
+    e.preventDefault();
+    clearErrors(form);
+
+    const name = document.getElementById('new-name').value.trim();
+    const email = document.getElementById('new-email').value.trim().toLowerCase();
+    const phone = document.getElementById('new-phone').value.trim();
+    const company = document.getElementById('new-company').value.trim();
+    const dealValueRaw = document.getElementById('new-dealvalue').value;
+    const status = document.getElementById('new-status').value;
+
+    let hasError = false;
+    if (name.length < 3) {
+      showFieldError('new-name', 'Name must be at least 3 characters');
+      hasError = true;
+    }
+    if (!isValidEmail(email)) {
+      showFieldError('new-email', 'Please enter a valid email address');
+      hasError = true;
+    } else if (allClients.some(c => c.email.toLowerCase() === email)) {
+      showFieldError('new-email', 'A client with this email already exists');
+      hasError = true;
+    }
+    const dealValue = Number(dealValueRaw);
+    if (!dealValueRaw || isNaN(dealValue) || dealValue <= 0) {
+      showFieldError('new-dealvalue', 'Deal value must be a positive number');
+      hasError = true;
+    }
+    if (hasError) return;
+
+    let newId = Date.now();
+    try {
+      const res = await fetch('https://dummyjson.com/users/add', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          firstName: name.split(' ')[0],
+          lastName: name.split(' ').slice(1).join(' ')
+        })
+      });
+      const data = await res.json();
+      if (data && data.id) newId = data.id;
+    } catch (err) { /* local fallback */ }
+
+    allClients.unshift({
+      id: newId, name, email, phone, company, image: '', status, dealValue,
+      notes: [], createdAt: new Date().toISOString()
+    });
+    saveClients(allClients);
+    renderClients(allClients);
+    modal.classList.remove('open');
+    form.reset();
+    showToast('Client added ✓', 'success');
+  });
 }
