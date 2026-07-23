@@ -1,12 +1,16 @@
-// clients.js — P4 Clients: loading, render, add (POST).
+// clients.js — P4 Clients: loading, search, filter, sort, add, delete.
 
 let allClients = [];
+let searchTerm = '';
+let statusFilter = 'All';
+let sortOption = 'newest';
 let editingClientId = null;
 
 document.addEventListener('DOMContentLoaded', async function () {
   requireAuth();
   applyTheme();
   renderNav('clients');
+  bindToolbar();
   bindAddClientModal();
   await initClients();
 });
@@ -14,25 +18,43 @@ document.addEventListener('DOMContentLoaded', async function () {
 async function initClients() {
   const listEl = document.getElementById('clients-list');
   const cached = getClients();
-
   if (cached) {
     allClients = cached;
-    renderClients(allClients);
+    renderClients(getVisibleClients());
     return;
   }
-
   listEl.innerHTML = '<p class="loading-text">Loading clients...</p>';
   try {
     allClients = await fetchInitialClients();
     saveClients(allClients);
-    renderClients(allClients);
+    renderClients(getVisibleClients());
   } catch (err) {
     listEl.innerHTML = `
       <p class="error-text">Could not load clients. Check your connection and try again.</p>
-      <button id="retry-btn" class="btn-primary" type="button">Retry</button>
-    `;
+      <button id="retry-btn" class="btn-primary" type="button">Retry</button>`;
     document.getElementById('retry-btn').addEventListener('click', initClients);
   }
+}
+
+function getVisibleClients() {
+  let result = allClients.slice();
+  if (statusFilter !== 'All') {
+    result = result.filter(c => c.status === statusFilter);
+  }
+  if (searchTerm) {
+    const term = searchTerm.toLowerCase();
+    result = result.filter(c =>
+      c.name.toLowerCase().includes(term) || c.company.toLowerCase().includes(term)
+    );
+  }
+  if (sortOption === 'newest') {
+    result.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+  } else if (sortOption === 'name') {
+    result.sort((a, b) => a.name.localeCompare(b.name));
+  } else if (sortOption === 'value') {
+    result.sort((a, b) => b.dealValue - a.dealValue);
+  }
+  return result;
 }
 
 function cardHtml(c) {
@@ -53,8 +75,7 @@ function cardHtml(c) {
       </select>
       <button class="btn-outline edit-btn" data-id="${c.id}" type="button">Edit</button>
       <button class="btn-danger delete-btn" data-id="${c.id}" type="button">Delete</button>
-    </div>
-  `;
+    </div>`;
 }
 
 function renderClients(list) {
@@ -76,10 +97,9 @@ function bindCardEvents(container) {
       if (!client) return;
       client.status = e.target.value;
       saveClients(allClients);
-      renderClients(allClients);
+      renderClients(getVisibleClients());
     });
   });
-
   container.querySelectorAll('.delete-btn').forEach(btn => {
     btn.addEventListener('click', e => { e.stopPropagation(); handleDelete(e); });
   });
@@ -87,19 +107,33 @@ function bindCardEvents(container) {
 
 async function handleDelete(e) {
   const id = Number(e.target.dataset.id);
-  const confirmed = confirm('Delete this client? This cannot be undone.');
-  if (!confirmed) return;
-
+  if (!confirm('Delete this client? This cannot be undone.')) return;
   try {
     await fetch(`https://dummyjson.com/users/${id}`, { method: 'DELETE' });
-  } catch (err) {
-    // DummyJSON may 404 for locally added clients — localStorage is source of truth
-  }
-
+  } catch (err) {}
   allClients = allClients.filter(c => c.id !== id);
   saveClients(allClients);
-  renderClients(allClients);
+  renderClients(getVisibleClients());
   showToast('Client deleted', 'success');
+}
+
+function bindToolbar() {
+  document.getElementById('search-input').addEventListener('input', function (e) {
+    searchTerm = e.target.value;
+    renderClients(getVisibleClients());
+  });
+  document.querySelectorAll('.filter-chip').forEach(chip => {
+    chip.addEventListener('click', function () {
+      document.querySelectorAll('.filter-chip').forEach(c => c.classList.remove('active'));
+      chip.classList.add('active');
+      statusFilter = chip.dataset.status;
+      renderClients(getVisibleClients());
+    });
+  });
+  document.getElementById('sort-select').addEventListener('change', function (e) {
+    sortOption = e.target.value;
+    renderClients(getVisibleClients());
+  });
 }
 
 function initialsOf(name) {
@@ -109,54 +143,42 @@ function initialsOf(name) {
 function openClientModal(client) {
   const modal = document.getElementById('add-client-modal');
   const form = document.getElementById('add-client-form');
-  const title = document.getElementById('add-client-title');
-  const submitBtn = document.getElementById('add-client-submit');
   clearErrors(form);
   editingClientId = null;
-  title.textContent = 'Add Client';
-  submitBtn.textContent = 'Add Client';
+  document.getElementById('add-client-title').textContent = 'Add Client';
+  document.getElementById('add-client-submit').textContent = 'Add Client';
   form.reset();
   modal.classList.add('open');
 }
 
 function bindAddClientModal() {
-  const openBtn = document.getElementById('add-client-btn');
   const modal = document.getElementById('add-client-modal');
-  const closeBtn = document.getElementById('add-client-close');
   const form = document.getElementById('add-client-form');
-
   ['new-name', 'new-email', 'new-phone', 'new-dealvalue'].forEach(attachLiveClear);
-  openBtn.addEventListener('click', () => openClientModal(null));
-  closeBtn.addEventListener('click', () => { modal.classList.remove('open'); form.reset(); });
+  document.getElementById('add-client-btn').addEventListener('click', () => openClientModal(null));
+  document.getElementById('add-client-close').addEventListener('click', () => {
+    modal.classList.remove('open'); form.reset();
+  });
   modal.addEventListener('click', e => { if (e.target === modal) modal.classList.remove('open'); });
 
   form.addEventListener('submit', async function (e) {
     e.preventDefault();
     clearErrors(form);
-
     const name = document.getElementById('new-name').value.trim();
     const email = document.getElementById('new-email').value.trim().toLowerCase();
     const phone = document.getElementById('new-phone').value.trim();
     const company = document.getElementById('new-company').value.trim();
     const dealValueRaw = document.getElementById('new-dealvalue').value;
     const status = document.getElementById('new-status').value;
-
     let hasError = false;
-    if (name.length < 3) {
-      showFieldError('new-name', 'Name must be at least 3 characters');
-      hasError = true;
-    }
-    if (!isValidEmail(email)) {
-      showFieldError('new-email', 'Please enter a valid email address');
-      hasError = true;
-    } else if (allClients.some(c => c.email.toLowerCase() === email)) {
-      showFieldError('new-email', 'A client with this email already exists');
-      hasError = true;
+    if (name.length < 3) { showFieldError('new-name', 'Name must be at least 3 characters'); hasError = true; }
+    if (!isValidEmail(email)) { showFieldError('new-email', 'Please enter a valid email address'); hasError = true; }
+    else if (allClients.some(c => c.email.toLowerCase() === email)) {
+      showFieldError('new-email', 'A client with this email already exists'); hasError = true;
     }
     const dealValue = Number(dealValueRaw);
     if (!dealValueRaw || isNaN(dealValue) || dealValue <= 0) {
-      showFieldError('new-dealvalue', 'Deal value must be a positive number');
-      hasError = true;
+      showFieldError('new-dealvalue', 'Deal value must be a positive number'); hasError = true;
     }
     if (hasError) return;
 
@@ -165,21 +187,18 @@ function bindAddClientModal() {
       const res = await fetch('https://dummyjson.com/users/add', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          firstName: name.split(' ')[0],
-          lastName: name.split(' ').slice(1).join(' ')
-        })
+        body: JSON.stringify({ firstName: name.split(' ')[0], lastName: name.split(' ').slice(1).join(' ') })
       });
       const data = await res.json();
       if (data && data.id) newId = data.id;
-    } catch (err) { /* local fallback */ }
+    } catch (err) {}
 
     allClients.unshift({
       id: newId, name, email, phone, company, image: '', status, dealValue,
       notes: [], createdAt: new Date().toISOString()
     });
     saveClients(allClients);
-    renderClients(allClients);
+    renderClients(getVisibleClients());
     modal.classList.remove('open');
     form.reset();
     showToast('Client added ✓', 'success');
