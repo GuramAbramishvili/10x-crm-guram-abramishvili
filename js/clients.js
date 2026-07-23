@@ -79,6 +79,27 @@ function bindCardEvents(container) {
       renderClients(allClients);
     });
   });
+
+  container.querySelectorAll('.delete-btn').forEach(btn => {
+    btn.addEventListener('click', e => { e.stopPropagation(); handleDelete(e); });
+  });
+}
+
+async function handleDelete(e) {
+  const id = Number(e.target.dataset.id);
+  const confirmed = confirm('Delete this client? This cannot be undone.');
+  if (!confirmed) return;
+
+  try {
+    await fetch(`https://dummyjson.com/users/${id}`, { method: 'DELETE' });
+  } catch (err) {
+    // DummyJSON may 404 for locally added clients — localStorage is source of truth
+  }
+
+  allClients = allClients.filter(c => c.id !== id);
+  saveClients(allClients);
+  renderClients(allClients);
+  showToast('Client deleted', 'success');
 }
 
 function initialsOf(name) {
