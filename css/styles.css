@@ -798,3 +798,203 @@ button, input, select {
   border-radius: var(--radius-sm);
   border: 1px solid var(--border);
   background: var(--surface);
+  color: var(--ink);
+  font-size: 13.5px;
+}
+
+.remind-btn {
+  width: 100%;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--ink);
+  padding: 11px;
+  border-radius: var(--radius-sm);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.remind-btn:hover { border-color: var(--accent); }
+
+/* ============================================================
+   Profile page
+   ============================================================ */
+
+.profile-header {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin-bottom: 28px;
+}
+
+.profile-avatar {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: var(--primary);
+  color: var(--primary-ink);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.profile-header .profile-name { font-size: 20px; }
+.profile-header .profile-sub { color: var(--ink-dim); font-size: 13.5px; }
+
+.profile-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+}
+
+.danger-zone {
+  border-color: var(--danger);
+}
+
+.danger-zone p {
+  color: var(--ink-dim);
+  font-size: 13.5px;
+  margin: 8px 0 16px;
+}
+
+/* ============================================================
+   Toasts
+   ============================================================ */
+
+#toast-container {
+  position: fixed;
+  top: 20px;
+  right: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  z-index: 200;
+}
+
+.toast {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 13px 16px;
+  border-radius: var(--radius-sm);
+  font-size: 13.5px;
+  font-weight: 600;
+  box-shadow: var(--shadow);
+  color: #fff;
+  min-width: 240px;
+}
+
+.toast-success { background: var(--status-won); }
+.toast-error { background: var(--danger); }
+
+.toast-close {
+  margin-left: auto;
+  background: none;
+  border: none;
+  color: #fff;
+  font-size: 16px;
+  cursor: pointer;
+  opacity: 0.85;
+}
+
+/* ============================================================
+   Responsive
+   ============================================================ */
+
+@media (max-width: 880px) {
+  .auth-side { display: none; }
+  .auth-page { grid-template-columns: 1fr; }
+
+  #app-nav {
+    padding: 14px 18px;
+    margin-bottom: 18px;
+    gap: 14px;
+    flex-wrap: wrap;
+  }
+  .nav-links { gap: 2px; }
+  .nav-link { padding: 8px 10px; font-size: 13.5px; }
+  .app-main { padding: 24px; }
+
+  .card-grid { grid-template-columns: repeat(2, 1fr); }
+  .dashboard-row { grid-template-columns: 1fr; }
+  .profile-grid { grid-template-columns: 1fr; }
+  .details-grid { grid-template-columns: 1fr; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; }
+}
+
+/* ============================================================
+   Bonus features — view toggle, Kanban board, load more,
+   keyboard hints, undo toast, call timer, password strength
+   ============================================================ */
+
+.kbd-hint {
+  display: inline-block;
+  margin-left: 8px;
+  font-size: 12px;
+  color: var(--ink-dim);
+}
+
+.kbd-hint kbd {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 1px 6px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.view-toggle {
+  display: flex;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+
+.view-toggle-btn {
+  border: none;
+  background: var(--surface);
+  color: var(--ink-dim);
+  padding: 9px 16px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.view-toggle-btn.active {
+  background: var(--primary);
+  color: var(--primary-ink);
+}
+
+.server-search-hint {
+  font-size: 12.5px;
+  color: var(--ink-dim);
+  min-height: 16px;
+  margin: -8px 0 14px;
+}
+
+.load-more-btn {
+  display: block;
+  margin: 18px auto 0;
+}
+
+/* Kanban board */
+.kanban-board {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 14px;
+}
+
+.kanban-column {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 10px;
+  min-height: 200px;
+}
+
+.kanban-column-header {
