@@ -5,6 +5,7 @@ function initSignupForm() {
   if (!form) return;
 
   ['fullName', 'email', 'password', 'confirmPassword'].forEach(attachLiveClear);
+  bindPasswordStrengthMeter();
 
   form.addEventListener('submit', function (e) {
     e.preventDefault();
@@ -60,11 +61,44 @@ function initSignupForm() {
   });
 }
 
+// Bonus: live password strength meter (weak / medium / strong) on the Sign Up form
+function bindPasswordStrengthMeter() {
+  const passwordField = document.getElementById('password');
+  const meter = document.getElementById('password-strength-meter');
+  const label = document.getElementById('password-strength-label');
+  if (!passwordField || !meter || !label) return;
+
+  const segments = meter.querySelectorAll('span');
+
+  passwordField.addEventListener('input', function () {
+    const value = passwordField.value;
+
+    if (!value) {
+      segments.forEach(s => { s.className = ''; });
+      label.textContent = '';
+      label.className = 'strength-label';
+      return;
+    }
+
+    const level = getPasswordStrength(value);
+    const fillCount = level === 'weak' ? 1 : level === 'medium' ? 2 : 3;
+
+    segments.forEach((s, i) => {
+      s.className = i < fillCount ? 'strength-' + level : '';
+    });
+
+    label.textContent = level.charAt(0).toUpperCase() + level.slice(1) + ' password';
+    label.className = 'strength-label strength-' + level;
+  });
+}
+
 function initLoginForm() {
   const form = document.getElementById('login-form');
   if (!form) return;
 
   ['email', 'password'].forEach(attachLiveClear);
+
+  const rememberCheckbox = document.getElementById('remember-me');
 
   form.addEventListener('submit', function (e) {
     e.preventDefault();
@@ -96,9 +130,18 @@ function initLoginForm() {
     const session = {
       userId: user.id,
       email: user.email,
-      loginAt: new Date().toISOString()
+      loginAt: new Date().toISOString(),
+      // Bonus: session expiry — 7 days if "Remember me" is checked, 2 hours otherwise
+      expiresAt: Date.now() + (rememberCheckbox && rememberCheckbox.checked ? 7 * 24 * 60 * 60 * 1000 : 2 * 60 * 60 * 1000)
     };
-    saveSession(session);
+
+    // Bonus: "Remember me" — when unchecked, session goes in sessionStorage (clears on tab close)
+    if (rememberCheckbox && !rememberCheckbox.checked) {
+      sessionStorage.setItem('crm_session', JSON.stringify(session));
+    } else {
+      saveSession(session);
+    }
+
     window.location.href = 'dashboard.html';
   });
 }
@@ -107,10 +150,3 @@ function showFormError(message) {
   const el = document.getElementById('form-error');
   if (el) el.textContent = message;
 }
-
-document.addEventListener('DOMContentLoaded', function () {
-  applyTheme();
-  redirectIfLoggedIn();
-  initSignupForm();
-  initLoginForm();
-});
