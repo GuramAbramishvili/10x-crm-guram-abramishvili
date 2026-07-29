@@ -1,4 +1,5 @@
 // storage.js — the single source of truth for all localStorage access.
+// Every page reads/writes data through these functions; nothing touches localStorage directly.
 
 const STORAGE_KEYS = {
   USERS: 'crm_users',
@@ -16,10 +17,21 @@ function saveUsers(users) {
   localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify(users));
 }
 
+// The session normally lives in localStorage; when "Remember me" is unchecked (bonus)
+// it's stored in sessionStorage instead and disappears when the tab closes. We check both on read.
+// Bonus: sessions also carry an expiresAt timestamp — if it has passed, the session is treated as gone.
 function getSession() {
-  const raw = localStorage.getItem(STORAGE_KEYS.SESSION);
+  const fromLocal = localStorage.getItem(STORAGE_KEYS.SESSION);
+  const fromSession = sessionStorage.getItem(STORAGE_KEYS.SESSION);
+  const raw = fromLocal || fromSession;
   if (!raw) return null;
-  return JSON.parse(raw);
+
+  const session = JSON.parse(raw);
+  if (session.expiresAt && Date.now() > session.expiresAt) {
+    clearSession();
+    return null;
+  }
+  return session;
 }
 
 function saveSession(session) {
@@ -28,8 +40,10 @@ function saveSession(session) {
 
 function clearSession() {
   localStorage.removeItem(STORAGE_KEYS.SESSION);
+  sessionStorage.removeItem(STORAGE_KEYS.SESSION);
 }
 
+// null means "not loaded from the API yet", [] means "loaded and empty"
 function getClients() {
   const raw = localStorage.getItem(STORAGE_KEYS.CLIENTS);
   return raw ? JSON.parse(raw) : null;
@@ -54,6 +68,7 @@ function getCurrentUser() {
   return users.find(u => u.id === session.userId) || null;
 }
 
+// Converts one record from DummyJSON's /users response into our Client model
 function mapApiUserToClient(u) {
   return {
     id: u.id,
